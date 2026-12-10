@@ -312,7 +312,7 @@ pub fn (mut t Termio) init(opts TermioOpts) ! {
 	})!
 	// Setup our initial grapheme cluster support if enabled.
 	term.modes.set(.grapheme_cluster, opts.full_config.grapheme_width_method == .unicode)
-	term.modes.set(.cursor_blinking, opts.config.cursor_blink or { true })
+	term.modes.set(.cursor_blinking, opts.config.cursor_blink or { false })
 	term.modes.default = term.modes.values
 	term.screens.active.cursor.cursor_style = opts.config.cursor_style
 	term.width_px = u32(grid.columns) * size.cell.width

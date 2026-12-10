@@ -1620,7 +1620,8 @@ fn test_packed_config_flag_layouts_match_source() {
 	assert SplitPreserveZoom{}.int_val() == 0
 	assert SplitPreserveZoom.init(true).int_val() == 0x01
 	assert sizeof(ShellIntegrationFeatures) == 1
-	assert ShellIntegrationFeatures{}.int_val() == 0x25
+	assert ShellIntegrationFeatures{}.int_val() == 0x24
+	assert !ShellIntegrationFeatures{}.cursor()
 	assert ShellIntegrationFeatures.init(true, true, true, true, true, true).int_val() == 0x3f
 	assert sizeof(BellFeatures) == 1
 	assert BellFeatures{}.int_val() == 0x0c

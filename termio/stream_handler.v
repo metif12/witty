@@ -1174,7 +1174,7 @@ pub fn (mut self StreamHandler) set_cursor_style(style terminal.AnsiCursorStyle)
 		.default_ {
 			self.default_cursor = true
 			self.terminal.screens.active.cursor.cursor_style = self.default_cursor_style
-			self.terminal.modes.set(.cursor_blinking, self.default_cursor_blink or { true })
+			self.terminal.modes.set(.cursor_blinking, self.default_cursor_blink or { false })
 		}
 		.blinking_block {
 			self.terminal.screens.active.cursor.cursor_style = .block

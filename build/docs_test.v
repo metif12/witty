@@ -13,15 +13,15 @@ fn pinned_version(page string) string {
 fn test_web_document_generators_match_witty_output() {
 	cases := {
 		'web-commands':    [gen_web_actions(), '207e9e6a6b41124284eb38309ab3d587814c81604658d026830110c4ce08b62b']
-		'web-config':      [gen_web_config(), '6ce236084c04140c2037a63e4b35cc966ca88aeffc849976d56d95169e2c1448']
+		'web-config':      [gen_web_config(), 'e947e08a8854a97a86f0672b81f43f18e32f8074d0992344d41ec8147c5017cf']
 		'web-actions':     [gen_web_keybind_actions(), '3afb740ba6f9ce4b91b26a7202c5b7b28268a3b2cd38843617bb215177effa36']
 		'man-actions':     [gen_actions(), '44414377d1a221ac0e265bf76ebb7a038c656431248c50c1962eaa5488e3290c']
-		'man-config-cli':  [gen_config(true), '0ddbdd0c2ab7b62c60e99b338a43c4042f3b4f3390f6f841f9d1d95daca90c57']
-		'man-config':      [gen_config(false), '79cfeb3af9d8736bce00ef1fc2b29fc9d2294a4bf44eabed8e167e24062d473d']
+		'man-config-cli':  [gen_config(true), 'e7d6141d93dd58d05b65847beef4c23bacbfc8b3f6bd22dbf4a44483a437e86a']
+		'man-config':      [gen_config(false), '2862d680c65b822969635c76d9bfa5da300efe671a80877569f0b31a204cc4fe']
 		'man-keybinds':    [gen_keybind_actions(), '0e038dfb0e449902bf7b0494984d09fd2e1a3e28da297ed38009385f77f132f5']
-		'witty-1':       [pinned_version(witty_1()), '25cf83a81039c2f4277d4dc75d782a481319eb6f347c829ae99dd798f9ec91b8']
-		'witty-5':       [pinned_version(witty_5()), 'f3509860797dfb5a16b023617931acdb26394f210aefbb7e816e41eff82f6e9e']
-		'config-help-data': [$embed_file('../configpkg/config_help.txt').to_string(), '297691f3f27940965d34869f1508a476b7e84e98d0ceb6b5e229be499d784213']
+		'witty-1':       [pinned_version(witty_1()), 'ae4118db0107b657f73edcf9c1d6512bf11bece3794f1d716867e11141b3241c']
+		'witty-5':       [pinned_version(witty_5()), 'b57fb11cf703b1fb2d7d7c229d0062080a9e9c23312c7a23b3f2cc71a11d0693']
+		'config-help-data': [$embed_file('../configpkg/config_help.txt').to_string(), '7b42b689b5ecbe223867e9f192287c09805b7f3b5e5cc0419359a4f983660fec']
 	}
 	for name, values in cases {
 		actual := sha256.sum(values[0].bytes()).hex()

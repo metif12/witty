@@ -653,10 +653,9 @@ const config_template = $embed_file('config-template').to_string()
 // still request an explicit cursor style using escape sequences (such as `CSI
 // q`). Shell configurations will often request specific cursor styles.
 //
-// Note that shell integration will automatically set the cursor to a bar at
-// a prompt, regardless of this configuration. You can disable that behavior
-// by specifying `shell-integration-features = no-cursor` or disabling shell
-// integration entirely.
+// Shell integration can set the cursor to a bar at a prompt, regardless of
+// this configuration, by specifying `shell-integration-features = cursor`.
+// This is disabled by default.
 //
 // Valid values are:
 //
@@ -668,7 +667,7 @@ const config_template = $embed_file('config-template').to_string()
 // state; running programs may override the cursor style using `DECSCUSR` (`CSI
 // q`).
 //
-// If this is not set, the cursor blinks by default. Note that this is not the
+// If this is not set, the cursor does not blink by default. Note that this is not the
 // same as a "true" value, as noted below.
 //
 // If this is not set at all (`null`), then Witty will respect DEC Mode 12
@@ -2290,7 +2289,8 @@ const config_template = $embed_file('config-template').to_string()
 //
 // Available features:
 //
-//   * `cursor` - Set the cursor to a blinking bar at the prompt.
+//   * `cursor` - Set the cursor to a blinking bar at the prompt. Disabled by
+//     default.
 //
 //   * `sudo` - Set sudo wrapper to preserve terminfo.
 //
@@ -6460,7 +6460,7 @@ pub fn (mut it RepeatableStringMapIterator) next() ?StringMapEntry {
 
 // ShellIntegrationFeatures controls which shell integration features are enabled.
 pub struct ShellIntegrationFeatures {
-	value u8 = 0x25
+	value u8 = 0x24
 }
 
 pub fn ShellIntegrationFeatures.init(cursor bool, sudo bool, title bool, ssh_env bool, ssh_terminfo bool, path bool) ShellIntegrationFeatures {
@@ -9344,7 +9344,7 @@ fn parse_shell_integration_features(value string) ?ShellIntegrationFeatures {
 	if b := parse_bool_opt(value) {
 		return ShellIntegrationFeatures.init(b, b, b, b, b, b)
 	}
-	mut cursor := true
+	mut cursor := false
 	mut sudo := false
 	mut title := true
 	mut ssh_env := false
