@@ -2,6 +2,12 @@
 
 #include "dcimgui.h"
 
+// dcimgui.h undefines Xlib's `Status` macro. Restore it for X11 headers included later in
+// the same translation unit, such as XRender and XRandR in generated V code.
+#if defined(_X11_XLIB_H_) && !defined(Status)
+#define Status int
+#endif
+
 typedef struct witty_cimgui_draw_frame {
     void* data;
     float x, y, width, height, scale_x, scale_y;

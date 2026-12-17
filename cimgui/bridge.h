@@ -7,6 +7,12 @@
 #include "dcimgui.h"
 #include "dcimgui_internal.h"
 
+// dcimgui.h undefines Xlib's `Status` macro. Restore it for X11 headers included later in
+// the same translation unit, such as XRender and XRandR in generated V code.
+#if defined(_X11_XLIB_H_) && !defined(Status)
+#define Status int
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
