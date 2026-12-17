@@ -1,12 +1,13 @@
 #pragma once
 
-#include "dcimgui.h"
-
-// dcimgui.h undefines Xlib's `Status` macro. Restore it for X11 headers included later in
-// the same translation unit, such as XRender and XRandR in generated V code.
-#if defined(_X11_XLIB_H_) && !defined(Status)
-#define Status int
+// dcimgui.h undefines Xlib's `Status` macro, which names ImTextureData's field. When Xlib
+// precedes it in a translation unit, include the X11 extension headers that use `Status`
+// first, so a later include of them, as from generated V code, is a no-op.
+#if defined(_X11_XLIB_H_)
+#include <X11/extensions/Xrender.h>
+#include <X11/extensions/Xrandr.h>
 #endif
+#include "dcimgui.h"
 
 typedef struct witty_cimgui_draw_frame {
     void* data;
