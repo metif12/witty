@@ -2,6 +2,9 @@ module cimgui
 
 #flag -DIMGUI_USE_WCHAR32=1
 #flag -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS=1
+// The bindings need declarations only; SSE selects inline helpers, which TinyCC
+// cannot compile without x86 intrinsic headers. It does not change type layouts.
+#flag -DIMGUI_DISABLE_SSE=1
 #flag -I@VMODROOT/cimgui
 #flag -I@VMODROOT/cimgui/vendor/imgui
 #flag -I@VMODROOT/cimgui/vendor/dear_bindings
