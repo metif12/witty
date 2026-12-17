@@ -36,7 +36,7 @@ pub fn (d Driver) build_distribution(check bool) !string {
 		}
 		// The extracted tree shares the compiler cache, matching the original
 		// distcheck; its own driver discovers that tree's tests/resources.
-		checked_process(root, [d.cfg.compiler, '-path', '${root}|@vlib|@vmodules', 'run',
+		checked_process(root, [d.cfg.compiler, '-b', 'c', '-path', '${root}|@vlib|@vmodules', 'run',
 			os.join_path(root, 'tools', 'build'), 'test'])!
 	}
 	return output

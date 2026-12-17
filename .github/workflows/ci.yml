@@ -51,7 +51,7 @@ jobs:
       - name: Install UI
         run: bash .github/scripts/install-ui.sh
       - name: Check
-        run: v -path "$PWD|$PWD/.witty-build/ui-modules|@vlib|@vmodules" -d app_runtime_ui2 -d ui_custom_rendering -check .
+        run: v -b c -path "$PWD|$PWD/.witty-build/ui-modules|@vlib|@vmodules" -d app_runtime_ui2 -d ui_custom_rendering -check .
       - name: Build
         # The arm64 app, as released. The standalone XCFramework
         # is skipped: its iOS slices need a V whose iOS C output compiles.
@@ -140,9 +140,9 @@ jobs:
       - name: Verify standalone build generators
         run: |
           test ! -e .witty-build/native/libglslang.a
-          v -path "$PWD|@vlib|@vmodules" run tools/helpgen > "$RUNNER_TEMP/helpgen.zig"
-          v -path "$PWD|@vlib|@vmodules" run tools/docgen mdgen_witty_1 > "$RUNNER_TEMP/witty.1.md"
-          v -path "$PWD|@vlib|@vmodules" run tools/build_data +vim-syntax > "$RUNNER_TEMP/witty.vim"
+          v -b c -path "$PWD|@vlib|@vmodules" run tools/helpgen > "$RUNNER_TEMP/helpgen.zig"
+          v -b c -path "$PWD|@vlib|@vmodules" run tools/docgen mdgen_witty_1 > "$RUNNER_TEMP/witty.1.md"
+          v -b c -path "$PWD|@vlib|@vmodules" run tools/build_data +vim-syntax > "$RUNNER_TEMP/witty.vim"
           test -s "$RUNNER_TEMP/helpgen.zig"
           test -s "$RUNNER_TEMP/witty.1.md"
           test -s "$RUNNER_TEMP/witty.vim"
@@ -245,7 +245,7 @@ jobs:
         shell: bash
         run: |
           root=$(cygpath -am "$PWD")
-          v -path "$root|$root/.witty-build/ui-modules|@vlib|@vmodules" -d managed_native -d app_runtime_ui2 -d ui_custom_rendering -check .
+          v -b c -path "$root|$root/.witty-build/ui-modules|@vlib|@vmodules" -d managed_native -d app_runtime_ui2 -d ui_custom_rendering -check .
       - name: Build Witty and libwitty-vt
         run: bash .github/scripts/ci-build.sh install
       - name: Verify installed executable and library

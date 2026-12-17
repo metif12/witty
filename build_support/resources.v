@@ -50,7 +50,7 @@ pub fn (d Driver) host_tool(name string, folder string) !string {
 	output := d.cache_path('host', host_executable(name))
 	os.mkdir_all(os.dir(output))!
 	// The source host generators do not initialize crash, SIMD, or gettext.
-	mut args := [d.cfg.compiler, '-path', d.compiler_module_path()!, '-d', 'no_i18n']
+	mut args := [d.cfg.compiler, '-b', 'c', '-path', d.compiler_module_path()!, '-d', 'no_i18n']
 	$if macos {
 		// Some generators still link Breakpad through their imports.
 		args << macos_bundled_gc_options

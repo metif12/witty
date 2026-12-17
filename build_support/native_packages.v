@@ -57,6 +57,7 @@ pub fn (d Driver) compile_native(name string, root string, sources []string, opt
 	dir := os.join_path(d.native_dir(), name + '-objects')
 	os.mkdir_all(dir)!
 	mut objects := []string{}
+	mut commands := [][]string{cap: sources.len}
 	for source in sources {
 		output := os.join_path(dir, source.replace('/', '_') + '.o')
 		mut args := [options.compiler]
@@ -80,9 +81,10 @@ pub fn (d Driver) compile_native(name string, root string, sources []string, opt
 		} else {
 			args << ['-c', os.join_path(root, source), '-o', output]
 		}
-		checked_process(d.cfg.root, args)!
+		commands << args
 		objects << output
 	}
+	checked_processes(d.cfg.root, commands)!
 	archive := os.join_path(d.native_dir(), 'lib${name}.a')
 	// ar rcs replaces named members but retains removed members. Retargeted
 	// builds must begin with a fresh archive, as std.Build's library step does.

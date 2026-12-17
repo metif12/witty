@@ -40,7 +40,7 @@ pub fn (d Driver) check_vinix() ! {
 	}
 	defer { os.rmdir_all(d.vinix_module_dir()) or {} }
 	d.prepare_vinix_ui2()!
-	checked_process(d.cfg.root, [d.cfg.compiler, '-path', d.compiler_module_path()!, '-os', 'linux',
+	checked_process(d.cfg.root, [d.cfg.compiler, '-b', 'c', '-path', d.compiler_module_path()!, '-os', 'linux',
 		'-arch', if d.cfg.target.arch == 'aarch64' { 'arm64' } else { 'amd64' }, '-d', 'managed_native',
 		'-d', 'app_runtime_ui2', '-d', 'vinix', '-d', 'musl', '-d', 'renderer_software', '-d',
 		'ui_headless', '-d', 'no_sokol_app', '-check', d.cfg.root])!

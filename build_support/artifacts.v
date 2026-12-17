@@ -2,6 +2,7 @@ module build_support
 
 import buildcfg
 import os
+import v.vmod
 
 // Breakpad owns the Mach exception handler, which the collector only needs in
 // incremental mode. Build V's bundled collector with that handler disabled.
@@ -26,13 +27,45 @@ fn compiler_argument(value string) string {
 	return "'" + value.replace("'", "'\\''") + "'"
 }
 
+// app_backend is the V backend of the desktop executable. v.mod selects FastC, which builds
+// native macOS debug executables and native Linux debug and release executables; other
+// targets and artifacts, such as tests and libraries, use the C backend. WITTY_BACKEND=c
+// selects the C backend for the executable too.
+pub fn (d Driver) app_backend() string {
+	if d.cfg.steps == ['fastc'] { return 'fastc' }
+	if os.getenv('WITTY_BACKEND') == 'c' { return 'c' }
+	host := host_target()
+	if d.cfg.app_runtime != 'ui2' || d.cfg.target.os != host.os || d.cfg.target.arch != host.arch
+		|| d.cfg.target.abi == 'musl' || d.cfg.mode in [.release_safe, .release_small] {
+		return 'c'
+	}
+	if !(d.cfg.target.os == 'linux' || (d.cfg.target.os == 'macos' && d.cfg.mode == .debug)) {
+		return 'c'
+	}
+	manifest := vmod.from_file(os.join_path(d.cfg.root, 'v.mod')) or { return 'c' }
+	return if manifest.backend == 'fastc' { 'fastc' } else { 'c' }
+}
+
+// tinycc reports whether FastC compiles the executable with its bundled TinyCC. Optimized
+// FastC builds use Clang.
+fn (d Driver) tinycc(backend string) bool {
+	return backend == 'fastc' && d.cfg.mode == .debug
+}
+
 pub fn (d Driver) v_arguments(artifact Artifact, deps NativeDeps) ![]string {
+	return d.v_backend_arguments(artifact, deps, 'c')
+}
+
+fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend string) ![]string {
 	module_path := d.compiler_module_path()!
 	mut args := [d.cfg.compiler, '-path', module_path]
-	if d.cfg.steps == ['fastc'] && artifact == .exe {
+	// v.mod's default backend applies only without -b.
+	args << ['-b', backend]
+	if backend == 'fastc' {
 		if os.getenv('FASTC') != '' { args[0] = resolve_executable(os.getenv('FASTC'))! }
-		args << ['-b', 'fastc', '-show-timings', '-stats']
-	} else {
+		if d.cfg.steps == ['fastc'] { args << ['-show-timings', '-stats'] }
+	}
+	if !d.tinycc(backend) {
 		args << ['-cc', if d.cfg.target.wasm() { os.getenv_opt('EMCC') or { 'emcc' } } else { d.cfg.target_tool('CC', 'clang') }]
 	}
 	args << ['-d', 'managed_native']
@@ -82,7 +115,7 @@ pub fn (d Driver) v_arguments(artifact Artifact, deps NativeDeps) ![]string {
 			else { 'i386' }
 		}]
 	}
-	if !d.cfg.target.wasm() && d.cfg.steps != ['fastc'] {
+	if !d.cfg.target.wasm() && !d.tinycc(backend) {
 		for argument in d.cfg.sdk_arguments()! {
 			args << ['-cflags', compiler_argument(argument)]
 		}
@@ -265,11 +298,12 @@ pub fn (d Driver) build_executable(deps NativeDeps) !string {
 	defer {
 		if d.cfg.target.os == 'vinix' { os.rmdir_all(d.vinix_module_dir()) or {} }
 	}
-	mut args := d.v_arguments(.exe, deps)!
+	backend := d.app_backend()
+	mut args := d.v_backend_arguments(.exe, deps, backend)!
 	if d.cfg.target.os == 'macos' {
 		args << macos_bundled_gc_options
 		args << ['-ldflags', '-Wl,-dead_strip_dylibs']
-		if d.cfg.mode in [.debug, .release_safe] && d.cfg.steps != ['fastc'] {
+		if d.cfg.mode in [.debug, .release_safe] && !d.tinycc(backend) {
 			args << ['-d', 'mapped_embedded_fonts']
 			// V reads font files into the heap in non-production builds.
 			// Link them into read-only executable pages instead.
@@ -315,7 +349,9 @@ pub fn (d Driver) build_executable(deps NativeDeps) !string {
 	output := d.artifact_path(buildcfg.cli_command + if d.cfg.target.os == 'windows' { '.exe' } else { '' })
 	os.mkdir_all(os.dir(output))!
 	args << ['-o', output, d.cfg.root]
-	checked_process(d.cfg.root, args) or {
+	// VFLAGS often selects a C compiler for the C backend; FastC builds choose their own.
+	environment := if backend == 'fastc' { {'VFLAGS': '', 'VEXE': args[0]} } else { map[string]string{} }
+	checked_process_env(d.cfg.root, args, environment, false) or {
 		if d.cfg.target.os == 'linux'
 			&& err.msg().split_into_lines().any(it.contains('unknown type name') && it.contains('_fn_ptr_')) {
 			return error('V omitted callback typedefs from generated C. Run `make patch-v` and then rebuild using the same V compiler (${d.cfg.compiler}). Set `V=/path/to/v/v` on both make commands if needed.\n${err}')

@@ -13,4 +13,4 @@ fi
 if [[ -n "${RELEASE_TAG:-}" ]]; then
   set -- "$@" "-Dversion-string=${RELEASE_TAG#v}-test"
 fi
-v -path "$root|@vlib|@vmodules" run tools/build test "$@"
+v -b c -path "$root|@vlib|@vmodules" run tools/build test "$@"

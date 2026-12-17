@@ -1,6 +1,7 @@
 module build_support
 
 import os
+import runtime
 import time
 
 // Paths are used as given; only bare names are searched in PATH. On Windows,
@@ -72,10 +73,74 @@ pub fn checked_process(root string, args []string) !string {
 	return result.output
 }
 
+struct CommandOutcome {
+	index  int
+	result os.Result
+}
+
+// WITTY_BUILD_JOBS (or VJOBS) bounds concurrent native compiles; the default is the CPU count.
+fn build_jobs(commands int) int {
+	mut jobs := (os.getenv_opt('WITTY_BUILD_JOBS') or { os.getenv('VJOBS') }).int()
+	if jobs <= 0 {
+		jobs = runtime.nr_cpus()
+	}
+	return if jobs > commands { if commands > 0 { commands } else { 1 } } else { jobs }
+}
+
+fn command_worker(root string, commands [][]string, work chan int, outcomes chan CommandOutcome) {
+	for {
+		index := <-work or { break }
+		result := run_process(root, commands[index]) or { os.Result{
+			exit_code: -1
+			output:    err.msg()
+		} }
+		outcomes <- CommandOutcome{
+			index:  index
+			result: result
+		}
+	}
+}
+
+// checked_processes runs independent commands concurrently, such as the compiles of a
+// native library's sources, and reports the failure of the earliest failing command.
+pub fn checked_processes(root string, commands [][]string) ! {
+	jobs := build_jobs(commands.len)
+	if jobs <= 1 {
+		for command in commands {
+			checked_process(root, command)!
+		}
+		return
+	}
+	work := chan int{cap: commands.len}
+	for index in 0 .. commands.len {
+		work <- index
+	}
+	work.close()
+	outcomes := chan CommandOutcome{cap: commands.len}
+	mut workers := []thread{}
+	for _ in 0 .. jobs {
+		workers << spawn command_worker(root, commands, work, outcomes)
+	}
+	workers.wait()
+	mut failed := CommandOutcome{
+		index: commands.len
+	}
+	for _ in 0 .. commands.len {
+		outcome := <-outcomes
+		if outcome.result.exit_code != 0 && outcome.index < failed.index {
+			failed = outcome
+		}
+	}
+	if failed.index < commands.len {
+		return error('${commands[failed.index][0]} failed (${failed.result.exit_code}): ${failed.result.output}')
+	}
+}
+
 // Run artifacts inherit the terminal's standard streams. Captured compiler
 // and generator subprocesses use run_process instead.
 pub fn run_foreground(root string, args []string, environment map[string]string) ! {
 	if args.len == 0 { return error('empty command') }
+	trace_command(args)
 	executable := resolve_executable(args[0])!
 	mut process := os.new_process(executable)
 	process.set_args(args[1..])
