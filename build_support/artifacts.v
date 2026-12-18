@@ -143,11 +143,6 @@ fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend st
 		if os.is_abs_path(library) && os.exists(library) {
 			args << ['-ldflags', '-L' + compiler_argument(os.dir(library))]
 		}
-		if d.cfg.target.arch == 'aarch64' {
-			// On arm64, libstdc++ calls libgcc's outline atomics and unwinder, which the C
-			// compiler driver links and TinyCC does not. TinyCC's own runtime covers x86-64.
-			args << ['-ldflags', '-lgcc_s', '-ldflags', '-lgcc']
-		}
 	}
 	for archive in deps.archives {
 		if d.tinycc(backend) && d.cfg.target.os == 'linux' {
@@ -162,6 +157,12 @@ fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend st
 	}
 	for flag in deps.link_flags {
 		args << ['-ldflags', compiler_argument(flag)]
+	}
+	if d.tinycc(backend) && d.cfg.target.os == 'linux' && d.cfg.target.arch == 'aarch64' {
+		// On arm64, libstdc++ and the native archives call libgcc's outline atomics and
+		// unwinder, which the C compiler driver links and TinyCC does not. After them, so
+		// the static libgcc resolves their references. TinyCC's runtime covers x86-64.
+		args << ['-ldflags', '-lgcc_s', '-ldflags', '-lgcc']
 	}
 	return args
 }
