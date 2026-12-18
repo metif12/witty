@@ -48,7 +48,7 @@ pub mut:
 // the raw std.os.linux system calls, that libxev's epoll backend and watchers
 // use.
 
-#include <sys/epoll.h>
+#include "@VMODROOT/xev/epoll_event.h"
 #include <sys/eventfd.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
