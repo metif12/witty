@@ -143,6 +143,9 @@ fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend st
 		if os.is_abs_path(library) && os.exists(library) {
 			args << ['-ldflags', '-L' + compiler_argument(os.dir(library))]
 		}
+		// libstdc++ needs the unwinder, and arm64 code from GCC calls libgcc's outline
+		// atomics; the C compiler driver adds both, TinyCC does not.
+		args << ['-ldflags', '-lgcc_s', '-ldflags', '-lgcc']
 	}
 	for archive in deps.archives {
 		if d.tinycc(backend) && d.cfg.target.os == 'linux' {

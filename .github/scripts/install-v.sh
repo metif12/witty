@@ -62,7 +62,10 @@ if [[ "$RUNNER_OS" != Windows && "$fastc_ref" != none ]]; then
     cp -R "$v_root/$library" "$fastc_root/$library"
   done
   make -C "$fastc_root" CC=clang VFLAGS='-cc clang'
-  "$fastc_root/v" version
-  echo "FASTC=$fastc_root/v" >> "$GITHUB_ENV"
+  # An optimized compiler with every backend generates C faster than the plain build, which
+  # would also build its full FastC compiler on first use, inside the first timed build.
+  (cd "$fastc_root" && ./v -prod -no-prod-options -cflags -O2 -all-backends -o vfast cmd/v)
+  "$fastc_root/vfast" version
+  echo "FASTC=$fastc_root/vfast" >> "$GITHUB_ENV"
 fi
 echo "$v_root" >> "$GITHUB_PATH"
