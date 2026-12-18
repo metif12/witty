@@ -1,6 +1,7 @@
 module native_shaders
 
 import os
+import runtime
 
 pub struct Options {
 pub:
@@ -22,9 +23,18 @@ pub fn archive_path(repo_root string, library string) string {
 	return os.join_path(repo_root, '.witty-build', 'native', 'lib${library}.a')
 }
 
+struct Compile {
+	compiler string
+	args     []string
+}
+
 // Translates pkg/glslang/build.zig and pkg/spirv-cross/build.zig for the bundled sources.
+// The sources of both libraries compile concurrently, up to WITTY_BUILD_JOBS (or VJOBS, or
+// the CPU count) at a time.
 pub fn build(repo_root string, options Options) ![]string {
-	mut result := []string{}
+	mut archives := map[string][]string{}
+	mut libraries := []string{}
+	mut compiles := []Compile{}
 	for library in ['glslang', 'spirv_cross'] {
 		if library == 'glslang' && !options.glslang { continue
 		 }
@@ -57,17 +67,58 @@ pub fn build(repo_root string, options Options) ![]string {
 			object := os.join_path(out, source.replace('/', '_') + '.o')
 			mut args := flags.clone()
 			args << ['-c', os.join_path(root, source), '-o', object]
-			run(options.compiler, args)!
+			compiles << Compile{options.compiler, args}
 			objects << object
 		}
+		libraries << library
+		archives[library] = objects
+	}
+	run_all(compiles)!
+	mut result := []string{}
+	for library in libraries {
 		archive := os.join_path(output_dir(repo_root, options), 'lib${library}.a')
 		if os.exists(archive) { os.rm(archive)! }
 		mut args := ['rcs', archive]
-		args << objects
+		args << archives[library]
 		run('ar', args)!
 		result << archive
 	}
 	return result
+}
+
+fn job_count(count int) int {
+	mut jobs := (os.getenv_opt('WITTY_BUILD_JOBS') or { os.getenv('VJOBS') }).int()
+	if jobs <= 0 { jobs = runtime.nr_cpus() }
+	return if jobs > count { if count > 0 { count } else { 1 } } else { jobs }
+}
+
+fn compile_worker(compiles []Compile, work chan int, failures chan string) {
+	for {
+		index := <-work or { break }
+		compile := compiles[index]
+		run(compile.compiler, compile.args) or {
+			failures <- err.msg()
+			continue
+		}
+		failures <- ''
+	}
+}
+
+// run_all runs the compiles concurrently and reports the first failure it receives.
+fn run_all(compiles []Compile) ! {
+	work := chan int{cap: compiles.len}
+	for index in 0 .. compiles.len { work <- index }
+	work.close()
+	failures := chan string{cap: compiles.len}
+	mut workers := []thread{}
+	for _ in 0 .. job_count(compiles.len) {
+		workers << spawn compile_worker(compiles, work, failures)
+	}
+	workers.wait()
+	for _ in 0 .. compiles.len {
+		failure := <-failures
+		if failure != '' { return error(failure) }
+	}
 }
 
 pub fn run(executable string, args []string) ! {
@@ -75,8 +126,10 @@ pub fn run(executable string, args []string) ! {
 	process.set_args(args)
 	process.set_redirect_stdio()
 	process.run()
+	// Drain stderr alongside stdout; a full pipe would block the compiler.
+	error_reader := spawn process.stderr_slurp()
 	output := process.stdout_slurp()
-	errors := process.stderr_slurp()
+	errors := error_reader.wait()
 	process.wait()
 	code := process.code
 	process.close()
