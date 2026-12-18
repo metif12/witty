@@ -11,6 +11,17 @@ if [[ "$RUNNER_OS" == Windows ]]; then
   temp_root=$(cygpath -u "$temp_root")
 fi
 v_root=$(mktemp -d "$temp_root/v.XXXXXX")
+
+# V's build fetches the latest vlang/vc, whose compiler can reject older V sources. Give a
+# checkout the vc snapshot of its era: `vc` clones a local mirror that holds only that
+# commit, so the build's `git pull` in it changes nothing.
+pin_vc() {
+  local mirror
+  mirror=$(mktemp -d "$temp_root/vc-mirror.XXXXXX")
+  git init --quiet --bare "$mirror"
+  git -C "$mirror" fetch --quiet --depth 1 https://github.com/vlang/vc "${2}:refs/heads/master"
+  git clone --quiet --branch master "file://$mirror" "$1/vc"
+}
 git init --quiet "$v_root"
 git -C "$v_root" remote add origin https://github.com/vlang/v.git
 git -C "$v_root" fetch --quiet --depth 1 origin "$v_ref"
@@ -18,6 +29,7 @@ git -C "$v_root" checkout --quiet --detach FETCH_HEAD
 git -C "$v_root" log -1 --format='V source %H'
 
 "$(dirname "${BASH_SOURCE[0]}")/patch-v.sh" "$v_root" "$RUNNER_OS"
+pin_vc "$v_root" "${WITTY_VC_REF:-dcf7c6cafab57381d087aa7d63de2e22e229cf6f}"
 
 unset VEXE
 if [[ "$RUNNER_OS" == Windows ]]; then
@@ -44,6 +56,7 @@ if [[ "$RUNNER_OS" != Windows && "$fastc_ref" != none ]]; then
   git -C "$fastc_root" fetch --quiet --depth 1 origin "$fastc_ref"
   git -C "$fastc_root" checkout --quiet --detach FETCH_HEAD
   git -C "$fastc_root" log -1 --format='FastC source %H'
+  pin_vc "$fastc_root" "${WITTY_FASTC_VC_REF:-2d72c6e2a7d29e4da0cb3104af954d94d529cff6}"
   for library in vlib/gg vlib/sokol vlib/fontstash thirdparty/fontstash thirdparty/sokol; do
     rm -rf "${fastc_root:?}/$library"
     cp -R "$v_root/$library" "$fastc_root/$library"
