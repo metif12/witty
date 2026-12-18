@@ -37,7 +37,7 @@ The macOS bundle installs to `v-out/Witty.app`. The Windows desktop executable i
 
 `v.mod` selects V's FastC backend. Native macOS debug builds and Linux debug and release builds of the desktop app use it: debug builds compile with TinyCC (Clang on arm64 Linux) and release builds with Clang. Tests, generators, checks and other targets use the C backend, and `WITTY_BACKEND=c` selects it for the app too.
 
-FastC needs fixes newer than the pinned V (vlang/v#34788 and vlang/v#34837), while V UI needs the pinned V's `gg`. CI builds a FastC compiler from the commit pinned as `fastc_ref` in `.github/scripts/install-v.sh`, with the pinned V's `gg`, `sokol` and `fontstash`, and passes it as `FASTC`. Point `FASTC` at such a compiler locally:
+FastC needs fixes newer than the pinned V, while V UI needs the pinned V's `gg`. CI builds a FastC compiler from the commit pinned as `fastc_ref` in `.github/scripts/install-v.sh`, with the pinned V's `gg`, `sokol` and `fontstash`, and passes it as `FASTC`. Point `FASTC` at such a compiler locally:
 
 ```sh
 make FASTC=/path/to/vfast
