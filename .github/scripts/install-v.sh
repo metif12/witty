@@ -36,7 +36,7 @@ echo "VEXE=$v_exe" >> "$GITHUB_ENV"
 # v.mod selects FastC for native macOS debug and Linux executables. Witty needs FastC
 # fixes newer than the pinned V, while the UI still needs the pinned gg. Build FastC
 # from a newer V with the pinned, patched graphics and font libraries.
-fastc_ref=${WITTY_FASTC_REF:-8844d3ca945143aeec280705e8adf76997b180b1}
+fastc_ref=${WITTY_FASTC_REF:-edee23439909be04caf9e6cb7db74fcfaebc8b69}
 if [[ "$RUNNER_OS" != Windows && "$fastc_ref" != none ]]; then
   fastc_root=$(mktemp -d "$temp_root/vfastc.XXXXXX")
   git init --quiet "$fastc_root"

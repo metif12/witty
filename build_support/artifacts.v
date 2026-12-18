@@ -134,6 +134,11 @@ fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend st
 		args << ['-cflags', compiler_argument(argument)]
 	}
 	for archive in deps.archives {
+		if d.tinycc(backend) && d.cfg.target.os == 'linux' {
+			// TinyCC links Linux executables itself and has no -Xlinker option.
+			args << ['-ldflags', compiler_argument(archive)]
+			continue
+		}
 		// V's C builder leaves -x c active for linker flags whose quoted path
 		// it cannot classify. Pass archive files directly to the linker so
 		// neither the C frontend nor shell reparses them as source inputs.
