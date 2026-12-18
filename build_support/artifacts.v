@@ -133,6 +133,17 @@ fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend st
 	for argument in deps.compiler_flags {
 		args << ['-cflags', compiler_argument(argument)]
 	}
+	if d.tinycc(backend) && d.cfg.target.os == 'linux' {
+		// Distributions keep the unversioned libstdc++.so in GCC's private directory, which
+		// TinyCC does not search; the C++ compiler reports it.
+		cxx := d.cfg.target_tool('CXX', 'clang++')
+		library := (run_process(d.cfg.root, [cxx, '-print-file-name=libstdc++.so']) or {
+			os.Result{}
+		}).output.trim_space()
+		if os.is_abs_path(library) && os.exists(library) {
+			args << ['-ldflags', '-L' + compiler_argument(os.dir(library))]
+		}
+	}
 	for archive in deps.archives {
 		if d.tinycc(backend) && d.cfg.target.os == 'linux' {
 			// TinyCC links Linux executables itself and has no -Xlinker option.
