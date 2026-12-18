@@ -47,9 +47,11 @@ pub fn (d Driver) app_backend() string {
 }
 
 // tinycc reports whether FastC compiles the executable with its bundled TinyCC. Optimized
-// FastC builds use Clang.
+// FastC builds use Clang, as do arm64 Linux builds: TinyCC cannot link the libgcc objects
+// that libstdc++ needs there.
 fn (d Driver) tinycc(backend string) bool {
 	return backend == 'fastc' && d.cfg.mode == .debug
+		&& !(d.cfg.target.os == 'linux' && d.cfg.target.arch == 'aarch64')
 }
 
 pub fn (d Driver) v_arguments(artifact Artifact, deps NativeDeps) ![]string {
@@ -157,12 +159,6 @@ fn (d Driver) v_backend_arguments(artifact Artifact, deps NativeDeps, backend st
 	}
 	for flag in deps.link_flags {
 		args << ['-ldflags', compiler_argument(flag)]
-	}
-	if d.tinycc(backend) && d.cfg.target.os == 'linux' && d.cfg.target.arch == 'aarch64' {
-		// On arm64, libstdc++ and the native archives call libgcc's outline atomics and
-		// unwinder, which the C compiler driver links and TinyCC does not. After them, so
-		// the static libgcc resolves their references. TinyCC's runtime covers x86-64.
-		args << ['-ldflags', '-lgcc_s', '-ldflags', '-lgcc']
 	}
 	return args
 }
