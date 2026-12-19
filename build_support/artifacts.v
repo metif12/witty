@@ -189,7 +189,7 @@ fn (d Driver) stage_sources(name string, filenames []string) !string {
 	// single no_main compilation unit preserves V's exported-function runtime
 	// initializer and lazy reachability; function bodies are copied unchanged.
 	output := os.join_path(path, name + '.v')
-	os.write_file(output, 'module no_main\n\n' + imports.join('\n') + '\n\n' + bodies.join('\n\n'))!
+	write_if_changed(output, 'module no_main\n\n' + imports.join('\n') + '\n\n' + bodies.join('\n\n'))!
 	return output
 }
 
@@ -213,11 +213,12 @@ pub fn (d Driver) build_vt() !string {
 	}
 	output := d.artifact_path((if d.cfg.target.wasm() { 'witty-vt' } else { 'libwitty-vt' }) + extension)
 	os.mkdir_all(os.dir(output))!
+	mut linked := true
 	if !d.cfg.target.wasm() {
 		object := output + '.o'
 		args << ['-is_o', '-cflags', '-fPIC', '-o', object, source]
-		checked_process(d.cfg.root, args)!
-		d.link_library(object, output, deps, true)!
+		d.cached_v_compile(args, object, map[string]string{})!
+		linked = d.link_library(object, output, deps, true)!
 	} else {
 		loader := output.all_before_last('.wasm') + '.js'
 		args << ['-ldflags', '-sSTANDALONE_WASM=1', '-ldflags', '--no-entry',
@@ -251,7 +252,7 @@ pub fn (d Driver) build_vt() !string {
 			'Name: libwitty-vt\nURL: https://github.com/witty-terminal/witty\nDescription: Witty VT library\n' +
 			'Version: 0.1.0\nCflags: -I\x24{includedir}\nLibs: -L\x24{libdir} -lwitty-vt'
 		d.install_text('share/pkgconfig/libwitty-vt.pc', pc)!
-		if d.cfg.target.darwin() {
+		if d.cfg.target.darwin() && (linked || !os.exists(output + '.dSYM')) {
 			checked_process(d.cfg.root, ['dsymutil', output, '-o', output + '.dSYM'])!
 		}
 	} else {
@@ -269,7 +270,7 @@ pub fn (d Driver) build_library(deps NativeDeps, static_ bool) !string {
 	object := d.artifact_path('libwitty.o')
 	os.mkdir_all(os.dir(object))!
 	args << ['-is_o', '-cflags', '-fPIC', '-o', object, source]
-	checked_process(d.cfg.root, args)!
+	d.cached_v_compile(args, object, map[string]string{})!
 	if !static_ {
 		extension := if d.cfg.target.os == 'windows' {
 			'.dll'
@@ -279,8 +280,8 @@ pub fn (d Driver) build_library(deps NativeDeps, static_ bool) !string {
 			'.so'
 		}
 		output := d.artifact_path('libwitty' + extension)
-		d.link_library(object, output, deps, false)!
-		if d.cfg.target.darwin() {
+		linked := d.link_library(object, output, deps, false)!
+		if d.cfg.target.darwin() && (linked || !os.exists(output + '.dSYM')) {
 			checked_process(d.cfg.root, ['dsymutil', output, '-o', output + '.dSYM'])!
 		}
 		return output
@@ -386,7 +387,9 @@ pub fn (d Driver) build_executable(deps NativeDeps) !string {
 	return output
 }
 
-fn (d Driver) link_library(object string, output string, deps NativeDeps, vt bool) ! {
+// link_library links a shared library unless the previous link ran the same command and
+// none of its inputs changed since. It reports whether it linked.
+fn (d Driver) link_library(object string, output string, deps NativeDeps, vt bool) !bool {
 	mut command := [d.cfg.target_tool('CC', 'clang')]
 	command << d.cfg.sdk_arguments()!
 	command << [if d.cfg.target.darwin() { '-dynamiclib' } else { '-shared' }, '-o', output, object]
@@ -409,7 +412,13 @@ fn (d Driver) link_library(object string, output string, deps NativeDeps, vt boo
 	if !d.cfg.target.darwin() && d.cfg.target.os != 'windows' {
 		command << ['-lpthread', '-ldl', '-lm']
 	}
+	if is_current(output, command.join('\n')) { return false }
+	forget_record(output)
 	checked_process(d.cfg.root, command)!
+	mut inputs := [object, d.runtime_archive()!]
+	inputs << deps.archives
+	save_record(output, command.join('\n'), inputs)!
+	return true
 }
 
 // Compiler runtime adaptation: use the selected V compiler's unchanged GC
