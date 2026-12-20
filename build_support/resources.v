@@ -62,6 +62,33 @@ pub fn host_executable(name string) string {
 }
 
 pub fn (d Driver) host_tool(name string, folder string) !string {
+	output, args := d.host_tool_command(name, folder)!
+	d.cached_v_compile(args, output, map[string]string{}) or { return error('building ${name}: ${err}') }
+	return output
+}
+
+// host_generators are the host tools that every install of the app runs.
+const host_generators = {
+	'props-unigen':     'tools/props_unigen'
+	'symbols-unigen':   'tools/symbols_unigen'
+	'helpgen':          'tools/helpgen'
+	'witty-build-data': 'tools/build_data'
+}
+
+// prebuild_host_generators compiles the host generators concurrently; each is a V
+// compile that otherwise runs alone, one after another, when its output is first needed.
+fn (d Driver) prebuild_host_generators() ! {
+	mut workers := []thread !bool{}
+	for name, folder in host_generators {
+		output, args := d.host_tool_command(name, folder)!
+		workers << spawn d.cached_v_compile(args, output, map[string]string{})
+	}
+	for worker in workers {
+		worker.wait()!
+	}
+}
+
+fn (d Driver) host_tool_command(name string, folder string) !(string, []string) {
 	output := d.cache_path('host', host_executable(name))
 	os.mkdir_all(os.dir(output))!
 	// The source host generators do not initialize crash, SIMD, or gettext.
@@ -70,11 +97,18 @@ pub fn (d Driver) host_tool(name string, folder string) !string {
 		// Some generators still link Breakpad through their imports.
 		args << macos_bundled_gc_options
 	}
+	$if linux {
+		// The generators are short-lived: V's bundled TinyCC compiles them faster than
+		// Clang, without the garbage collector, which TinyCC does not compile.
+		if os.is_executable(os.join_path(os.dir(os.real_path(d.cfg.compiler)), 'thirdparty', 'tcc',
+			'tcc.exe')) {
+			args << ['-cc', 'tcc', '-gc', 'none']
+		}
+	}
 	args << compile_options(d.cfg.root, .debug, .exe, d.cfg.version)!
 	args << ['-cflags', '-fno-omit-frame-pointer', '-cflags', '-funwind-tables',
 		'-o', output, os.join_path(d.cfg.root, folder)]
-	d.cached_v_compile(args, output, map[string]string{}) or { return error('building ${name}: ${err}') }
-	return output
+	return output, args
 }
 
 pub fn (d Driver) install_tree(source string, relative string, excluded_extensions []string) ! {
